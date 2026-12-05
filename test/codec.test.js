@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseSdp, buildSdp, encodeCode, decodeCode, extractCode } from '../app/js/net/codec.js';
-import { renderMarkdown, toggleCheckbox, continueList } from '../app/js/ui/markdown.js';
+import {
+  renderMarkdown, toggleCheckbox, continueList, toggleLinePrefix, addChecklistItem, removeCheckedItems, hasChecklist,
+} from '../app/js/ui/markdown.js';
 
 const SDP = [
   'v=0', 'o=- 1 2 IN IP4 127.0.0.1', 's=-', 't=0 0', 'a=group:BUNDLE 0',
@@ -58,4 +60,27 @@ test('lijsten doortrekken met Enter', () => {
   assert.equal(end.value, '- [x] een\n', 'lege regel beëindigt de lijst');
   assert.equal(continueList('3. drie', 7).value, '3. drie\n4. ');
   assert.equal(continueList('gewone tekst', 12), null);
+});
+
+test('knop Afvinklijstje: regels omzetten en weer terug', () => {
+  let r = toggleLinePrefix('melk', 4, 4, 'check');
+  assert.equal(r.value, '- [ ] melk');
+  assert.equal(r.selStart, 10, 'cursor blijft achter de tekst');
+  r = toggleLinePrefix('', 0, 0, 'check');
+  assert.deepEqual([r.value, r.selStart], ['- [ ] ', 6]);
+  r = toggleLinePrefix('melk\n- brood\n\n1. kaas', 0, 21, 'check');
+  assert.equal(r.value, '- [ ] melk\n- [ ] brood\n\n- [ ] kaas', 'opsomming en nummering worden afvinkitems');
+  r = toggleLinePrefix(r.value, 0, r.value.length, 'check');
+  assert.equal(r.value, 'melk\nbrood\n\nkaas', 'nogmaals drukken haalt de vakjes weg');
+  assert.equal(toggleLinePrefix('Titel', 2, 2, 'heading').value, '# Titel');
+  assert.equal(toggleLinePrefix('a\nb', 2, 3, 'bullet').value, 'a\n- b', 'alleen de regel van de cursor');
+});
+
+test('items toevoegen en afgevinkte wissen', () => {
+  assert.equal(addChecklistItem('Lijst\n- [ ] melk\n- [x] brood\n\nslot', 'kaas'), 'Lijst\n- [ ] melk\n- [x] brood\n- [ ] kaas\n\nslot');
+  assert.equal(addChecklistItem('', 'eerste'), '- [ ] eerste');
+  assert.equal(addChecklistItem('tekst\n\n', 'eerste'), 'tekst\n\n- [ ] eerste');
+  assert.deepEqual(removeCheckedItems('- [ ] a\n- [x] b\n- [X] c'), { value: '- [ ] a', count: 2 });
+  assert.equal(hasChecklist('a\n  - [x] b'), true);
+  assert.equal(hasChecklist('- b'), false);
 });

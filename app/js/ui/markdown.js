@@ -131,3 +131,80 @@ export function continueList(value, caret) {
   const insert = `\n${indent}${next}`;
   return { value: value.slice(0, caret) + insert + value.slice(caret), caret: caret + insert.length };
 }
+
+// ---------- Opmaakknoppen (zonder dat je codes hoeft te typen) ----------
+
+const PREFIX_RE = {
+  check: /^(\s*)[-*]\s+\[[ xX]\]\s?/,
+  bullet: /^(\s*)[-*]\s+(?!\[[ xX]\])/,
+  number: /^(\s*)\d+[.)]\s+/,
+  heading: /^#{1,3}\s+/,
+};
+const PREFIX = { check: '- [ ] ', bullet: '- ', heading: '# ' };
+
+function stripPrefix(line) {
+  for (const re of Object.values(PREFIX_RE)) {
+    const m = line.match(re);
+    if (m) return { indent: m[1] || '', rest: line.slice(m[0].length) };
+  }
+  const indent = line.match(/^\s*/)[0];
+  return { indent, rest: line.slice(indent.length) };
+}
+
+/**
+ * Zet de regel(s) van de selectie om naar een afvinklijstje, opsomming of kopje,
+ * of haal die opmaak weer weg als alle regels hem al hebben.
+ * @returns {{value: string, selStart: number, selEnd: number, removed: boolean}}
+ */
+export function toggleLinePrefix(value, selStart, selEnd, kind) {
+  const start = value.lastIndexOf('\n', selStart - 1) + 1;
+  let end = value.indexOf('\n', Math.max(selEnd - (selEnd > selStart && value[selEnd - 1] === '\n' ? 1 : 0), selStart));
+  if (end < 0) end = value.length;
+  const lines = value.slice(start, end).split('\n');
+  const single = lines.length === 1;
+  const relevant = lines.filter((l) => single || l.trim());
+  const re = PREFIX_RE[kind];
+  const removing = relevant.length > 0 && relevant.every((l) => re.test(l));
+  const out = lines.map((l) => {
+    if (!single && !l.trim()) return l;
+    const { indent, rest } = stripPrefix(l);
+    return removing ? indent + rest : indent + PREFIX[kind] + rest;
+  });
+  const block = out.join('\n');
+  const newValue = value.slice(0, start) + block + value.slice(end);
+  if (single) {
+    // Cursor op dezelfde plek in de tekst houden (na het nieuwe voorvoegsel).
+    const oldPrefixLen = lines[0].length - stripPrefix(lines[0]).rest.length;
+    const newPrefixLen = out[0].length - stripPrefix(out[0]).rest.length;
+    const shift = newPrefixLen - oldPrefixLen;
+    const caret = Math.max(start + newPrefixLen, selStart + shift);
+    const caretEnd = Math.max(caret, selEnd + shift);
+    return { value: newValue, selStart: caret, selEnd: caretEnd, removed: removing };
+  }
+  return { value: newValue, selStart: start, selEnd: start + block.length, removed: removing };
+}
+
+export function hasChecklist(src) {
+  return /^\s*[-*]\s+\[[ xX]\]/m.test(src || '');
+}
+
+/** Voeg een afvinkitem toe, direct onder het laatste afvinkitem (of onderaan). */
+export function addChecklistItem(src, text) {
+  const item = `- [ ] ${text.trim()}`;
+  const lines = String(src || '').split('\n');
+  let last = -1;
+  lines.forEach((l, i) => { if (PREFIX_RE.check.test(l)) last = i; });
+  if (last >= 0) {
+    lines.splice(last + 1, 0, item);
+    return lines.join('\n');
+  }
+  const body = String(src || '').replace(/\s+$/, '');
+  return body ? `${body}\n\n${item}` : item;
+}
+
+/** Afgevinkte items verwijderen. Geeft {value, count}. */
+export function removeCheckedItems(src) {
+  const lines = String(src || '').split('\n');
+  const keep = lines.filter((l) => !/^\s*[-*]\s+\[[xX]\]/.test(l));
+  return { value: keep.join('\n'), count: lines.length - keep.length };
+}

@@ -68,13 +68,21 @@
           </div>
           <article class="editor" id="editor" hidden>
             <div class="editor-toolbar" role="toolbar" aria-label="Acties voor deze notitie" aria-controls="noteBody">
-              <button type="button" class="tb back" id="edBack"><span data-icon="back"></span><span class="tb-label">Terug</span></button>
-              <button type="button" class="tb" id="edMode" aria-pressed="false" aria-keyshortcuts="Alt+R"><span data-icon="eye"></span><span class="tb-label">Lezen</span></button>
-              <button type="button" class="tb" id="edPin" aria-pressed="false" aria-keyshortcuts="Alt+P"><span data-icon="pin"></span><span class="tb-label">Vastpinnen</span></button>
-              <button type="button" class="tb" id="edSpeak" aria-pressed="false" aria-keyshortcuts="Alt+L"><span data-icon="speaker"></span><span class="tb-label">Voorlezen</span></button>
-              <button type="button" class="tb" id="edHistory"><span data-icon="history"></span><span class="tb-label">Versies</span></button>
-              <button type="button" class="tb" id="edShare"><span data-icon="share"></span><span class="tb-label">Delen</span></button>
-              <button type="button" class="tb tb-danger" id="edDelete"><span data-icon="trash"></span><span class="tb-label">Verwijderen</span></button>
+              <button type="button" class="tb back" id="edBack"><span data-icon="back"></span><span class="tb-label"><span class="tl">Terug</span><span class="ts" aria-hidden="true">Terug</span></span></button>
+              <button type="button" class="tb" id="edMode" aria-pressed="false" aria-keyshortcuts="Alt+R"><span data-icon="eye"></span><span class="tb-label"><span class="tl">Lezen</span><span class="ts" aria-hidden="true">Lezen</span></span></button>
+              <button type="button" class="tb" id="edPin" aria-pressed="false" aria-keyshortcuts="Alt+P"><span data-icon="pin"></span><span class="tb-label"><span class="tl">Vastpinnen</span><span class="ts" aria-hidden="true">Pin</span></span></button>
+              <button type="button" class="tb" id="edSpeak" aria-pressed="false" aria-keyshortcuts="Alt+L"><span data-icon="speaker"></span><span class="tb-label"><span class="tl">Voorlezen</span><span class="ts" aria-hidden="true">Lees voor</span></span></button>
+              <button type="button" class="tb tb-more" id="edMore" aria-expanded="false" aria-controls="edExtra"><span data-icon="more"></span><span class="tb-label"><span class="tl">Meer</span><span class="ts" aria-hidden="true">Meer</span></span></button>
+              <span class="tb-extra" id="edExtra">
+                <button type="button" class="tb" id="edHistory"><span data-icon="history"></span><span class="tb-label"><span class="tl">Versies</span><span class="ts" aria-hidden="true">Versies</span></span></button>
+                <button type="button" class="tb" id="edShare"><span data-icon="share"></span><span class="tb-label"><span class="tl">Delen</span><span class="ts" aria-hidden="true">Delen</span></span></button>
+                <button type="button" class="tb tb-danger" id="edDelete"><span data-icon="trash"></span><span class="tb-label"><span class="tl">Verwijderen</span><span class="ts" aria-hidden="true">Weg</span></span></button>
+              </span>
+            </div>
+            <div class="format-bar" id="formatBar" role="toolbar" aria-label="Opmaak" aria-controls="noteBody">
+              <button type="button" class="fb" data-fmt="check"><span data-icon="checklist"></span><span>Afvinklijstje</span></button>
+              <button type="button" class="fb" data-fmt="bullet"><span data-icon="list"></span><span>Opsomming</span></button>
+              <button type="button" class="fb" data-fmt="heading"><span data-icon="heading"></span><span>Kopje</span></button>
             </div>
             <div class="banner banner-warn" id="conflictBanner" hidden></div>
             <div class="banner banner-info" id="trashBanner" hidden></div>
@@ -82,8 +90,16 @@
               <label for="noteTitle" class="sr-only">Titel</label>
               <input id="noteTitle" class="note-title" type="text" placeholder="Titel" autocomplete="off" maxlength="200">
               <label for="noteBody" class="sr-only">Notitie</label>
-              <textarea id="noteBody" class="note-body" placeholder="Begin met schrijven…&#10;&#10;Tip: gebruik - [ ] voor een afvinklijstje en #label om notities te groeperen."></textarea>
+              <textarea id="noteBody" class="note-body" placeholder="Begin met schrijven…&#10;&#10;Een boodschappenlijstje? Tik op ‘Afvinklijstje’ hierboven."></textarea>
               <div class="reader" id="reader" hidden tabindex="0" aria-label="Notitie in leesweergave"></div>
+              <form class="add-item" id="addItemForm" hidden>
+                <label for="addItem" class="sr-only">Nieuw item voor het afvinklijstje</label>
+                <button class="add-box" aria-label="Toevoegen"><span data-icon="plus"></span></button>
+                <input id="addItem" type="text" placeholder="Item toevoegen…" autocomplete="off" enterkeyhint="enter">
+              </form>
+              <p class="reader-actions" id="readerActions" hidden>
+                <button type="button" class="btn btn-small btn-quiet" id="clearChecked"><span data-icon="broom"></span> Afgevinkte items wissen</button>
+              </p>
             </div>
             <footer class="editor-meta" id="editorMeta"></footer>
           </article>

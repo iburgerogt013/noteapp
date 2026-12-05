@@ -1,6 +1,6 @@
 // Service worker: maakt de app offline beschikbaar.
 // Alleen de app-bestanden worden gecachet; je notities staan in IndexedDB, niet hier.
-const VERSION = 'notitiekluis-v1.0.0';
+const VERSION = 'notitiekluis-v1.1.0';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/core/hlc.js', 'js/core/merge.js', 'js/core/crypto.js', 'js/core/repo.js', 'js/core/backends.js', 'js/core/sync.js',
