@@ -1,0 +1,13 @@
+{
+  "appId": "nl.notitiekluis.app",
+  "appName": "Notitiekluis",
+  "webDir": "app",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

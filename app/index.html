@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Notitiekluis</title>
+  <meta name="description" content="Notities die alleen op jouw eigen apparaten staan. Geen cloud, geen account. Apparaten synchroniseren rechtstreeks met elkaar.">
+  <meta name="theme-color" content="#1f6f5c">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-bbOatOWNCI9kbWyMQNJozrr7QYoGe8dR0qixN1to6AU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/app.css">
+  <script>(function(){try{var s=JSON.parse(localStorage.getItem('notitiekluis-settings')||'{}');var r=document.documentElement;if(s.theme&&s.theme!=='system')r.setAttribute('data-theme',s.theme);if(s.fontScale)r.style.setProperty('--scale',s.fontScale/100);if(s.spacing==='wide')r.setAttribute('data-wide','');if(s.readable)r.setAttribute('data-readable','');if(s.motion==='reduce')r.setAttribute('data-reduce-motion','');if(s.bigTargets)r.setAttribute('data-big','')}catch(e){}})();</script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Naar de inhoud</a>
+
+  <div class="app" id="app">
+    <header class="topbar">
+      <a class="brand" href="#/notities" aria-label="Notitiekluis, naar je notities">
+        <img src="icons/icon.svg" alt="" width="32" height="32">
+        <span>Notitiekluis</span>
+      </a>
+      <div class="topbar-right">
+        <span class="sync-dot" id="syncDot" hidden></span>
+        <a class="safety" id="safetyBadge" href="#/apparaten" data-state="alone">
+          <span class="safety-icon" id="safetyIcon"></span>
+          <span class="safety-text" id="safetyText">Alleen op dit apparaat</span>
+        </a>
+      </div>
+    </header>
+
+    <nav class="nav" aria-label="Hoofdmenu">
+      <a href="#/notities" data-view="notities"><span class="ico" data-icon="notes"></span><span>Notities</span></a>
+      <a href="#/apparaten" data-view="apparaten"><span class="ico" data-icon="devices"></span><span>Apparaten</span></a>
+      <a href="#/prullenbak" data-view="prullenbak"><span class="ico" data-icon="trash"></span><span>Prullenbak</span></a>
+      <a href="#/instellingen" data-view="instellingen"><span class="ico" data-icon="gear"></span><span>Instellingen</span></a>
+      <a href="#/hulp" data-view="hulp"><span class="ico" data-icon="help"></span><span>Hulp</span></a>
+    </nav>
+
+    <main id="main" tabindex="-1">
+      <!-- Notities -->
+      <section class="view view-notes" id="view-notities" aria-labelledby="h-notes" hidden>
+        <div class="list-pane">
+          <div class="list-head">
+            <h1 id="h-notes" class="view-title">Notities</h1>
+            <button type="button" class="btn btn-primary" id="newNote" aria-keyshortcuts="Alt+N"><span data-icon="plus"></span><span>Nieuw</span></button>
+          </div>
+          <div class="search" role="search">
+            <label for="search" class="sr-only">Zoek in notities</label>
+            <span class="search-icon" data-icon="search"></span>
+            <input id="search" type="search" placeholder="Zoeken…  (sneltoets /)" autocomplete="off" aria-keyshortcuts="/">
+          </div>
+          <div class="tag-filter" id="tagFilter" role="group" aria-label="Filter op label"></div>
+          <p class="list-count sr-only" id="listCount" aria-live="polite"></p>
+          <ul class="note-list" id="noteList" aria-labelledby="h-notes"></ul>
+          <div class="empty" id="emptyList" hidden></div>
+        </div>
+
+        <div class="editor-pane" id="editorPane" aria-label="Notitie">
+          <div class="editor-empty" id="editorEmpty">
+            <div class="editor-empty-art" aria-hidden="true"></div>
+            <p>Kies een notitie of maak een nieuwe.</p>
+          </div>
+          <article class="editor" id="editor" hidden>
+            <div class="editor-toolbar" role="toolbar" aria-label="Acties voor deze notitie" aria-controls="noteBody">
+              <button type="button" class="tb back" id="edBack"><span data-icon="back"></span><span class="tb-label">Terug</span></button>
+              <button type="button" class="tb" id="edMode" aria-pressed="false" aria-keyshortcuts="Alt+R"><span data-icon="eye"></span><span class="tb-label">Lezen</span></button>
+              <button type="button" class="tb" id="edPin" aria-pressed="false" aria-keyshortcuts="Alt+P"><span data-icon="pin"></span><span class="tb-label">Vastpinnen</span></button>
+              <button type="button" class="tb" id="edSpeak" aria-pressed="false" aria-keyshortcuts="Alt+L"><span data-icon="speaker"></span><span class="tb-label">Voorlezen</span></button>
+              <button type="button" class="tb" id="edHistory"><span data-icon="history"></span><span class="tb-label">Versies</span></button>
+              <button type="button" class="tb" id="edShare"><span data-icon="share"></span><span class="tb-label">Delen</span></button>
+              <button type="button" class="tb tb-danger" id="edDelete"><span data-icon="trash"></span><span class="tb-label">Verwijderen</span></button>
+            </div>
+            <div class="banner banner-warn" id="conflictBanner" hidden></div>
+            <div class="banner banner-info" id="trashBanner" hidden></div>
+            <div class="editor-scroll">
+              <label for="noteTitle" class="sr-only">Titel</label>
+              <input id="noteTitle" class="note-title" type="text" placeholder="Titel" autocomplete="off" maxlength="200">
+              <label for="noteBody" class="sr-only">Notitie</label>
+              <textarea id="noteBody" class="note-body" placeholder="Begin met schrijven…&#10;&#10;Tip: gebruik - [ ] voor een afvinklijstje en #label om notities te groeperen."></textarea>
+              <div class="reader" id="reader" hidden tabindex="0" aria-label="Notitie in leesweergave"></div>
+            </div>
+            <footer class="editor-meta" id="editorMeta"></footer>
+          </article>
+        </div>
+      </section>
+
+      <!-- Apparaten -->
+      <section class="view view-page" id="view-apparaten" aria-labelledby="h-devices" hidden>
+        <h1 id="h-devices" class="view-title">Apparaten en veiligheid</h1>
+        <div id="devicesContent"></div>
+      </section>
+
+      <!-- Prullenbak -->
+      <section class="view view-page" id="view-prullenbak" aria-labelledby="h-trash" hidden>
+        <h1 id="h-trash" class="view-title">Prullenbak</h1>
+        <div id="trashContent"></div>
+      </section>
+
+      <!-- Instellingen -->
+      <section class="view view-page" id="view-instellingen" aria-labelledby="h-settings" hidden>
+        <h1 id="h-settings" class="view-title">Instellingen</h1>
+        <div id="settingsContent"></div>
+      </section>
+
+      <!-- Hulp -->
+      <section class="view view-page" id="view-hulp" aria-labelledby="h-help" hidden>
+        <h1 id="h-help" class="view-title">Hulp</h1>
+        <div id="helpContent"></div>
+      </section>
+    </main>
+
+    <button type="button" class="fab" id="fab" aria-label="Nieuwe notitie"><span data-icon="plus"></span></button>
+  </div>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+  <div class="sr-only" id="sr-status" role="status" aria-live="polite"></div>
+  <div class="sr-only" id="sr-alert" role="alert" aria-live="assertive"></div>
+
+  <dialog id="dlg-pair" class="dialog dialog-wide" aria-labelledby="pair-title"></dialog>
+  <dialog id="dlg-ask" class="dialog"></dialog>
+  <dialog id="dlg-history" class="dialog dialog-wide" aria-labelledby="hist-title"></dialog>
+  <dialog id="dlg-conflict" class="dialog dialog-wide" aria-labelledby="conf-title"></dialog>
+  <dialog id="dlg-welcome" class="dialog" aria-labelledby="welcome-title"></dialog>
+  <dialog id="dlg-keys" class="dialog" aria-labelledby="keys-title"></dialog>
+
+  <noscript><p class="noscript">Notitiekluis heeft JavaScript nodig.</p></noscript>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+  "name": "notitiekluis",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Notitie-app zonder cloud: je notities staan alleen op je eigen apparaten en worden rechtstreeks tussen die apparaten gesynchroniseerd.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node --test test/*.test.js",
+    "e2e": "node e2e/run.mjs",
+    "android:init": "npx cap add android && node scripts/android-permissions.mjs",
+    "android:sync": "npx cap sync android",
+    "android:build": "npx cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^7.4.0",
+    "@capacitor/cli": "^7.4.0",
+    "@capacitor/core": "^7.4.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

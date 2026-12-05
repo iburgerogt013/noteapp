@@ -1,0 +1,26 @@
+{
+  "name": "Notitiekluis",
+  "short_name": "Notitiekluis",
+  "description": "Notities die alleen op jouw eigen apparaten staan. Apparaten synchroniseren rechtstreeks met elkaar, zonder cloud.",
+  "lang": "nl",
+  "dir": "ltr",
+  "id": "./",
+  "start_url": "./#/notities",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#f5f3ee",
+  "theme_color": "#1f6f5c",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Nieuwe notitie", "url": "./#/notities?nieuw", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Apparaat koppelen", "url": "./#/apparaten", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
