@@ -23,7 +23,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
+      # De Android SDK staat al op de GitHub-runners (ANDROID_HOME); Gradle haalt
+      # zelf het juiste platform en de build-tools op als die ontbreken.
+      - name: Android SDK controleren
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
       - name: Afhankelijkheden
         run: npm ci
       - name: Android-project maken
