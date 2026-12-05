@@ -135,13 +135,27 @@ try {
   const id = await laptop.evaluate(() => window.__nk.repo.notes().find((n) => n.title === 'Boodschappen').id);
   await laptop.evaluate((i) => { location.hash = `#/notities/${i}`; }, id);
   await phone.evaluate((i) => { location.hash = `#/notities/${i}`; }, id);
-  await phone.waitForSelector('#noteBody:not([hidden])');
-  await phone.click('#noteBody');
-  await phone.keyboard.press('Control+End');
-  await phone.keyboard.type('\n- [ ] eieren');
+  // Een notitie met afvinklijstje opent met vakjes; voeg een item toe zonder codes te typen.
+  await phone.waitForSelector('#addItem');
+  await phone.fill('#addItem', 'eieren');
+  await phone.press('#addItem', 'Enter');
   await laptop.waitForFunction(() => document.querySelector('#noteBody').value.includes('eieren'), null, { timeout: 5000 });
   await shot(laptop, 'laptop-live');
   ok('"eieren" verscheen binnen enkele tellen op de laptop');
+
+  step('Afvinklijstje maken met de knop (zonder codes te typen)');
+  await laptop.keyboard.press('Alt+KeyN');
+  await laptop.waitForSelector('#noteTitle:focus');
+  await laptop.keyboard.type('Klusjes');
+  await laptop.click('#formatBar [data-fmt="check"]');
+  await laptop.keyboard.type('ramen lappen\nfiets maken');
+  await laptop.keyboard.press('Control+KeyS');
+  assert.equal(await laptop.inputValue('#noteBody'), '- [ ] ramen lappen\n- [ ] fiets maken');
+  assert.equal(await laptop.textContent('#edMode .tl'), 'Afvinken');
+  await laptop.click('#edMode');
+  await laptop.click('.reader li.check:first-child label');
+  await phone.waitForFunction(() => window.__nk.repo.notes().some((n) => n.body.includes('- [x] ramen lappen')), null, { timeout: 5000 });
+  ok('lijstje gemaakt met de knop, afgevinkt, en het vinkje staat ook op de telefoon');
 
   step('Apparatenoverzicht');
   await laptop.evaluate(() => { location.hash = '#/apparaten'; });

@@ -12,7 +12,9 @@ import {
   platformInfo, PLATFORM_LABEL,
 } from './ui/dom.js';
 import { icon } from './ui/icons.js';
-import { renderMarkdown, toggleCheckbox, continueList } from './ui/markdown.js';
+import {
+  renderMarkdown, toggleCheckbox, continueList, toggleLinePrefix, hasChecklist, addChecklistItem, removeCheckedItems,
+} from './ui/markdown.js';
 import { loadSettings, saveSettings, applySettings } from './ui/settings.js';
 import { openPairDialog, pairDialogOpen } from './ui/pair.js';
 
@@ -26,7 +28,7 @@ const state = {
   baseRev: null,
   query: '',
   tag: null,
-  reader: loadSettings().readerMode,
+  reader: false, // per notitie: afvinklijstjes openen met vakjes
   speaking: false,
 };
 
@@ -337,9 +339,12 @@ function openNote(id, { focus = true } = {}) {
   $('#editorEmpty').hidden = true;
   $('#editor').hidden = false;
   if (switching) {
+    toggleMore(false);
     state.baseRev = doc.rev;
     $('#noteTitle').value = doc.title || '';
     $('#noteBody').value = doc.body || '';
+    // Een notitie met een afvinklijstje opent meteen met echte vakjes om af te vinken.
+    state.reader = hasChecklist(doc.body);
   }
   applyReaderMode();
   renderEditorMeta();
@@ -378,17 +383,101 @@ function closeNote(navigateFocus = true) {
   }
 }
 
+const SHORT_LABELS = { Bewerken: 'Bewerk', Vastpinnen: 'Pin', Losmaken: 'Los', Voorlezen: 'Lees voor', Stoppen: 'Stop' };
+
+/** Knoplabel zetten: volledig (ook voor schermlezers) en kort voor smalle schermen. */
+function setTbLabel(btn, label) {
+  btn.querySelector('.tl').textContent = label;
+  btn.querySelector('.ts').textContent = SHORT_LABELS[label] || label;
+}
+
+/** De knop heet "Afvinken" als de notitie een afvinklijstje heeft, anders "Lezen". */
+function updateModeButton() {
+  const btn = $('#edMode');
+  const list = hasChecklist($('#noteBody').value);
+  const label = state.reader ? 'Bewerken' : list ? 'Afvinken' : 'Lezen';
+  const name = state.reader ? 'pencil' : list ? 'checkSquare' : 'eye';
+  btn.setAttribute('aria-pressed', String(state.reader));
+  if (btn.querySelector('.tl').textContent !== label) {
+    setTbLabel(btn, label);
+    btn.querySelector('[data-icon]').innerHTML = icon(name);
+  }
+}
+
 function applyReaderMode() {
   const doc = repo.get(state.noteId);
-  const btn = $('#edMode');
-  btn.setAttribute('aria-pressed', String(state.reader));
-  btn.querySelector('.tb-label').textContent = state.reader ? 'Bewerken' : 'Lezen';
-  btn.querySelector('[data-icon]').innerHTML = icon(state.reader ? 'pencil' : 'eye');
+  updateModeButton();
+  const body = $('#noteBody').value;
   $('#noteBody').hidden = state.reader;
+  $('#formatBar').hidden = state.reader;
   $('#noteTitle').readOnly = state.reader;
   const reader = $('#reader');
   reader.hidden = !state.reader;
-  if (state.reader && doc) reader.innerHTML = renderMarkdown($('#noteBody').value);
+  $('#addItemForm').hidden = !state.reader;
+  $('#readerActions').hidden = !state.reader || !/^\s*[-*]\s+\[[xX]\]/m.test(body);
+  if (state.reader && doc) reader.innerHTML = renderMarkdown(body);
+}
+
+/** Opmaakknop: van de huidige regel(s) een afvinklijstje, opsomming of kopje maken. */
+let lastField = null;
+function applyFormat(kind) {
+  if (state.reader || !state.noteId) return;
+  const ta = $('#noteBody');
+  let start = ta.selectionStart;
+  let end = ta.selectionEnd;
+  if (lastField !== ta) {
+    // Cursor stond niet in de tekst (bijv. in de titel): begin een nieuwe regel onderaan.
+    if (ta.value && !ta.value.endsWith('\n')) ta.value += '\n';
+    start = ta.value.length;
+    end = start;
+  }
+  const r = toggleLinePrefix(ta.value, start, end, kind);
+  ta.value = r.value;
+  ta.focus();
+  ta.setSelectionRange(r.selStart, r.selEnd);
+  lastField = ta;
+  setSaveState('saving');
+  save();
+  autosize();
+  updateModeButton();
+  const names = { check: 'Afvinklijstje', bullet: 'Opsomming', heading: 'Kopje' };
+  announce(r.removed ? `${names[kind]} weggehaald` : `${names[kind]}. Typ je tekst; Enter maakt een nieuw item.`);
+}
+
+async function addItem(text) {
+  if (!text.trim() || !state.noteId) return;
+  const ta = $('#noteBody');
+  ta.value = addChecklistItem(ta.value, text);
+  await saveNow();
+  applyReaderMode();
+  autosize();
+  announce(`${text.trim()} toegevoegd`);
+}
+
+async function clearChecked() {
+  const ta = $('#noteBody');
+  const before = ta.value;
+  const { value, count } = removeCheckedItems(before);
+  if (!count) return;
+  ta.value = value;
+  await saveNow();
+  applyReaderMode();
+  toast(`${count} afgevinkte ${count === 1 ? 'item' : 'items'} gewist.`, {
+    action: 'Ongedaan maken',
+    onAction: async () => {
+      ta.value = before;
+      await saveNow();
+      applyReaderMode();
+    },
+  });
+}
+
+function toggleMore(force) {
+  const bar = $('#editor .editor-toolbar');
+  const open = force ?? !bar.classList.contains('show-extra');
+  bar.classList.toggle('show-extra', open);
+  $('#edMore').setAttribute('aria-expanded', String(open));
+  if (open) $('#edHistory').focus();
 }
 
 function renderEditorMeta() {
@@ -397,7 +486,7 @@ function renderEditorMeta() {
   const copies = repo.copiesOf(doc);
   const when = hlcTime(doc.hlc);
   $('#edPin').setAttribute('aria-pressed', String(!!doc.pinned));
-  $('#edPin').querySelector('.tb-label').textContent = doc.pinned ? 'Losmaken' : 'Vastpinnen';
+  setTbLabel($('#edPin'), doc.pinned ? 'Losmaken' : 'Vastpinnen');
   $('#editorMeta').innerHTML = `
     <span class="save-state" id="saveState">${save.pending ? '' : `${icon('check')} Opgeslagen op dit apparaat`}</span>
     <span>Bewerkt <time datetime="${new Date(when).toISOString()}" title="${esc(fullDate(when))}">${esc(timeAgo(when))}</time> op ${esc(deviceName(doc.by))}</span>
@@ -483,7 +572,6 @@ async function createAndOpen() {
   const doc = await repo.createNote({ title: '', body });
   if (state.reader) {
     state.reader = false;
-    saveSettings({ readerMode: false });
   }
   go(`#/notities/${encodeURIComponent(doc.id)}`);
   announce('Nieuwe notitie. Typ een titel.');
@@ -518,7 +606,6 @@ function toggleReader() {
   if (!state.noteId) return;
   if (!state.reader) saveNow();
   state.reader = !state.reader;
-  saveSettings({ readerMode: state.reader });
   applyReaderMode();
   autosize();
   (state.reader ? $('#reader') : $('#noteBody')).focus();
@@ -531,7 +618,7 @@ function stopSpeaking() {
   const b = $('#edSpeak');
   if (b) {
     b.setAttribute('aria-pressed', 'false');
-    b.querySelector('.tb-label').textContent = 'Voorlezen';
+    setTbLabel(b, 'Voorlezen');
     b.querySelector('[data-icon]').innerHTML = icon('speaker');
   }
 }
@@ -556,7 +643,7 @@ function toggleSpeak() {
   state.speaking = true;
   const b = $('#edSpeak');
   b.setAttribute('aria-pressed', 'true');
-  b.querySelector('.tb-label').textContent = 'Stoppen';
+  setTbLabel(b, 'Stoppen');
   b.querySelector('[data-icon]').innerHTML = icon('stop');
 }
 
@@ -919,10 +1006,11 @@ function renderHelp() {
     </section>
     <section class="card"><h2>Schrijven</h2>
       <ul>
-        <li><code>- [ ] boodschappen</code> maakt een afvinklijstje (vink af in de leesweergave).</li>
-        <li><code>- </code> of <code>1. </code> maakt een lijst; Enter gaat automatisch verder.</li>
+        <li><strong>Afvinklijstje maken:</strong> tik in een notitie op <strong>Afvinklijstje</strong> (onder de knoppen bovenin). Typ het eerste item en druk op Enter voor het volgende. Druk twee keer op Enter om de lijst te stoppen.</li>
+        <li><strong>Afvinken:</strong> tik bovenin op <strong>Afvinken</strong>. Je ziet dan echte vakjes. Daar kun je ook nieuwe items toevoegen en afgevinkte items in één keer wissen. Met <strong>Bewerken</strong> ga je terug.</li>
+        <li><strong>Opsomming</strong> en <strong>Kopje</strong> werken op dezelfde manier. Heb je meerdere regels geselecteerd, dan worden ze allemaal omgezet.</li>
         <li><code>#werk</code> geeft een label. Klik op een label boven de lijst om te filteren.</li>
-        <li><code># Kop</code>, <code>**vet**</code> en <code>*schuin*</code> werken in de leesweergave.</li>
+        <li>Voor wie het leuk vindt: je kunt ook typen. <code>- [ ] </code> is een afvinkitem, <code># </code> een kopje, <code>**vet**</code> en <code>*schuin*</code> werken ook.</li>
         <li>Inspreken? Gebruik de microfoon van het toetsenbord van je telefoon of de dicteerfunctie van je computer.</li>
       </ul>
     </section>
@@ -1123,11 +1211,28 @@ function wireStatic() {
   $('#edHistory').onclick = showHistory;
   $('#edShare').onclick = shareOpenNote;
   $('#edDelete').onclick = trashOpenNote;
+  $('#edMore').onclick = () => toggleMore();
+  for (const b of $$('#formatBar [data-fmt]')) {
+    // Focus in het tekstvak laten staan bij tikken, zodat de selectie bewaard blijft.
+    b.addEventListener('pointerdown', (e) => e.preventDefault());
+    b.addEventListener('click', () => applyFormat(b.dataset.fmt));
+  }
+  for (const f of ['#noteTitle', '#noteBody']) $(f).addEventListener('focus', (e) => { lastField = e.target; });
+  $('#addItemForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const input = $('#addItem');
+    const text = input.value;
+    input.value = '';
+    await addItem(text);
+    input.focus();
+  });
+  $('#clearChecked').onclick = clearChecked;
 
   const onInput = () => {
     setSaveState('saving');
     save();
     autosize();
+    updateModeButton();
   };
   $('#noteTitle').addEventListener('input', onInput);
   $('#noteBody').addEventListener('input', onInput);
@@ -1154,6 +1259,7 @@ function wireStatic() {
     const body = toggleCheckbox($('#noteBody').value, Number(cb.dataset.line), cb.checked);
     $('#noteBody').value = body;
     cb.closest('li').classList.toggle('done', cb.checked);
+    $('#readerActions').hidden = !/^\s*[-*]\s+\[[xX]\]/m.test(body);
     await saveNow();
     announce(cb.checked ? 'Afgevinkt' : 'Niet meer afgevinkt');
   });
