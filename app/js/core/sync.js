@@ -58,8 +58,13 @@ export class Session extends EventTarget {
     this._pending = new Map();
     this._flushTimer = null;
     this._onChange = (e) => this._forward(e.detail);
+    // Berichten pas verwerken na start(), als alle luisteraars (bijv. het
+    // koppelscherm) klaar staan. Eerdere berichten worden bewaard, niet weggegooid.
+    this._started = false;
+    this._early = [];
     pipe.onmessage = (bytes) => {
-      this._queue = this._queue.then(() => this._receive(bytes)).catch((err) => this._fail(err.message || String(err)));
+      if (!this._started) this._early.push(bytes);
+      else this._enqueue(bytes);
     };
     pipe.onclose = () => this._closed('Verbinding verbroken');
   }
@@ -73,7 +78,14 @@ export class Session extends EventTarget {
     this._emit('state', { state: s });
   }
 
+  _enqueue(bytes) {
+    this._queue = this._queue.then(() => this._receive(bytes)).catch((err) => this._fail(err.message || String(err)));
+  }
+
   async start() {
+    if (this._started) return;
+    this._started = true;
+    for (const b of this._early.splice(0)) this._enqueue(b);
     const { device } = this.repo;
     await this._send({
       t: 'hello', proto: PROTO, id: device.id, name: device.name, platform: device.platform,

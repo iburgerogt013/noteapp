@@ -28,7 +28,8 @@ export class Link {
     this.dc = null;
     this.isOpen = false;
     this.closed = false;
-    this.onmessage = null;
+    this._onmessage = null;
+    this._inbox = [];
     this.onclose = null;
     this._parts = [];
     this._openWaiters = [];
@@ -67,8 +68,22 @@ export class Link {
         o += p.length;
       }
       this._parts = [];
-      this.onmessage?.(out);
+      // Nog niemand die luistert? Bewaren, zodat het eerste bericht niet verloren gaat.
+      if (this._onmessage) this._onmessage(out);
+      else this._inbox.push(out);
     }
+  }
+
+  /** Ontvanger van berichten. Berichten die eerder binnenkwamen worden alsnog afgeleverd. */
+  get onmessage() {
+    return this._onmessage;
+  }
+
+  set onmessage(fn) {
+    this._onmessage = fn;
+    if (!fn) return;
+    const early = this._inbox.splice(0);
+    for (const m of early) fn(m);
   }
 
   /** Maak een aanbod. Geeft de velden voor een verbindingscode terug. */
