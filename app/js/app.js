@@ -942,7 +942,7 @@ function renderSettings() {
 
     <section class="card" aria-labelledby="set-net">
       <h2 id="set-net">Verbinding</h2>
-      ${sw('setStun', 'Ook verbinden via internet (STUN)', 'Nodig als je apparaten niet op hetzelfde wifi-netwerk zitten. Er wordt dan alleen je internetadres opgevraagd bij een openbare STUN-server; je notities gaan daar niet langs. Zet uit als je alleen thuis via wifi synchroniseert.', s.stun !== false)}
+      ${sw('setStun', 'Ook verbinden via internet (STUN)', 'Nodig als je apparaten niet op hetzelfde wifi-netwerk zitten. Er wordt dan alleen je internetadres opgevraagd bij een openbare STUN-server; je notities gaan daar niet langs. Laat dit aan: zonder STUN kunnen telefoons elkaar vaak niet vinden, ook niet op hetzelfde wifi-netwerk.', s.stun !== false)}
     </section>
 
     <section class="card" aria-labelledby="set-storage">

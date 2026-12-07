@@ -3,6 +3,7 @@
 // (Extra laag: alle berichten worden daarbinnen ook nog eens met AES-GCM versleuteld.)
 
 import { parseSdp, buildSdp } from './codec.js';
+import { explainFailure } from './diagnose.js';
 
 const CHUNK = 16 * 1024 - 1;
 const HIGH_WATER = 1024 * 1024;
@@ -31,9 +32,15 @@ export class Link {
     this.onclose = null;
     this._parts = [];
     this._openWaiters = [];
-    this.pc.addEventListener('connectionstatechange', () => {
-      if (['failed', 'closed'].includes(this.pc.connectionState)) this._close();
-    });
+    this.localFields = null;
+    this.remoteFields = null;
+    // Mislukt de verbinding, sluit dan met een uitleg waarom.
+    const onState = () => {
+      if (this.pc.connectionState === 'failed' || this.pc.iceConnectionState === 'failed') this._close(this.failure());
+      else if (this.pc.connectionState === 'closed') this._close();
+    };
+    this.pc.addEventListener('connectionstatechange', onState);
+    this.pc.addEventListener('iceconnectionstatechange', onState);
   }
 
   _wire(dc) {
@@ -69,22 +76,26 @@ export class Link {
     this._wire(this.pc.createDataChannel('notitiekluis', { ordered: true }));
     await this.pc.setLocalDescription(await this.pc.createOffer());
     await gathered(this.pc, this.gatherMs);
-    return parseSdp(this.pc.localDescription.sdp);
+    this.localFields = parseSdp(this.pc.localDescription.sdp);
+    return this.localFields;
   }
 
   /** Beantwoord een aanbod. */
   async answer(offer) {
     this.pc.addEventListener('datachannel', (e) => this._wire(e.channel));
     this.remoteFp = offer.fp;
+    this.remoteFields = offer;
     await this.pc.setRemoteDescription({ type: 'offer', sdp: buildSdp({ ...offer, setup: 'actpass' }) });
     await this.pc.setLocalDescription(await this.pc.createAnswer());
     await gathered(this.pc, this.gatherMs);
-    return parseSdp(this.pc.localDescription.sdp);
+    this.localFields = parseSdp(this.pc.localDescription.sdp);
+    return this.localFields;
   }
 
   /** Verwerk het antwoord op ons aanbod. */
   async accept(answer) {
     this.remoteFp = answer.fp;
+    this.remoteFields = answer;
     const setup = answer.setup === 'passive' ? 'passive' : 'active';
     await this.pc.setRemoteDescription({ type: 'answer', sdp: buildSdp({ ...answer, setup }) });
   }
@@ -93,11 +104,18 @@ export class Link {
     return parseSdp(this.pc.localDescription?.sdp || '').fp;
   }
 
+  /** Foutmelding met uitleg waarom de verbinding niet lukte (met .details voor de techniek). */
+  failure() {
+    const { message, details, reason } = explainFailure(this.localFields, this.remoteFields);
+    const state = `Status: ${this.pc.iceConnectionState} / ${this.pc.connectionState}.`;
+    return Object.assign(new Error(message), { details: `${details}\n${state}`, reason });
+  }
+
   waitOpen(ms = 20000) {
     if (this.isOpen) return Promise.resolve();
-    if (this.closed) return Promise.reject(new Error('Verbinding gesloten'));
+    if (this.closed) return Promise.reject(this.closeError || new Error('Verbinding gesloten'));
     return new Promise((resolve, reject) => {
-      const t = setTimeout(() => reject(new Error('Geen verbinding gelukt. Zijn beide apparaten online, bij voorkeur op hetzelfde wifi-netwerk?')), ms);
+      const t = setTimeout(() => reject(this.failure()), ms);
       this._openWaiters.push({
         resolve: () => { clearTimeout(t); resolve(); },
         reject: (e) => { clearTimeout(t); reject(e); },
@@ -126,11 +144,12 @@ export class Link {
     this._close();
   }
 
-  _close() {
+  _close(error = null) {
     if (this.closed) return;
     this.closed = true;
     this.isOpen = false;
-    this._openWaiters.forEach((w) => w.reject(new Error('Verbinding gesloten')));
+    this.closeError = error || new Error('Verbinding gesloten');
+    this._openWaiters.forEach((w) => w.reject(this.closeError));
     this._openWaiters = [];
     this.onclose?.();
   }
