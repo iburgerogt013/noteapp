@@ -2,6 +2,13 @@ name: Android-app (APK)
 
 # Bouwt de Android-app en zet de APK klaar als download bij de workflow-run.
 # Bij een tag (bijv. v1.0.0) wordt de APK ook aan een GitHub-release gehangen.
+#
+# Ondertekenen: Android installeert een update alleen als die met dezelfde sleutel
+# is ondertekend. Stel daarom eenmalig het geheim ANDROID_SIGNING_PASSWORD in
+# (Settings -> Secrets and variables -> Actions). De eerste build maakt dan zelf een
+# sleutel, versleutelt die met dat wachtwoord en zet hem in signing/. Alle volgende
+# builds gebruiken diezelfde sleutel. Zonder geheim wordt een debug-APK gebouwd
+# met een wisselende sleutel (bijwerken werkt dan niet).
 on:
   push:
     branches: [main]
@@ -10,6 +17,10 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   apk:
@@ -24,7 +35,7 @@ jobs:
           distribution: temurin
           java-version: 21
       # De Android SDK staat al op de GitHub-runners (ANDROID_HOME); Gradle haalt
-      # zelf het juiste platform en de build-tools op als die ontbreken.
+      # zelf het juiste platform op als dat ontbreekt.
       - name: Android SDK controleren
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
@@ -35,12 +46,65 @@ jobs:
         run: |
           npx cap add android
           node scripts/android-permissions.mjs
+          # Elke build krijgt een hoger versienummer, anders weigert Android de update.
+          sed -i -E "s/versionCode [0-9]+/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
           npx cap sync android
-      - name: APK bouwen
-        working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
-      - name: APK hernoemen
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk Notitiekluis.apk
+
+      - name: Ondertekensleutel klaarzetten
+        id: key
+        env:
+          PW: ${{ secrets.ANDROID_SIGNING_PASSWORD }}
+        run: |
+          if [ -z "$PW" ]; then
+            echo "mode=debug" >> "$GITHUB_OUTPUT"
+            echo "::warning::Geheim ANDROID_SIGNING_PASSWORD ontbreekt: er wordt een debug-APK gebouwd met een wisselende sleutel. Bijwerken over een vorige versie werkt dan niet. Zie README, 'Android-app ondertekenen'."
+            exit 0
+          fi
+          if [ ${#PW} -lt 16 ]; then
+            echo "::error::ANDROID_SIGNING_PASSWORD is te kort. Gebruik minstens 16 tekens (bijvoorbeeld 5 losse woorden)."
+            exit 1
+          fi
+          if [ ! -f signing/notitiekluis.p12.enc ]; then
+            if [ "${{ github.ref_type }}" != "branch" ]; then
+              echo "::error::Er is nog geen sleutel. Draai deze workflow eerst op een branch (bijv. main)."
+              exit 1
+            fi
+            echo "Eerste keer: nieuwe ondertekensleutel maken."
+            mkdir -p signing
+            keytool -genkeypair -storetype PKCS12 -keystore "$RUNNER_TEMP/k.p12" -alias notitiekluis \
+              -keyalg RSA -keysize 4096 -validity 36500 -storepass "$PW" -keypass "$PW" -dname "CN=Notitiekluis"
+            openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in "$RUNNER_TEMP/k.p12" -out signing/notitiekluis.p12.enc -pass env:PW
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add signing/notitiekluis.p12.enc
+            git commit -m "Versleutelde ondertekensleutel voor de Android-app"
+            git push origin "HEAD:${{ github.ref_name }}"
+          fi
+          if ! openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in signing/notitiekluis.p12.enc -out "$RUNNER_TEMP/k.p12" -pass env:PW; then
+            echo "::error::De sleutel kan niet worden geopend. Is ANDROID_SIGNING_PASSWORD veranderd? Zet het oude wachtwoord terug."
+            exit 1
+          fi
+          echo "mode=release" >> "$GITHUB_OUTPUT"
+
+      - name: APK bouwen en ondertekenen
+        if: steps.key.outputs.mode == 'release'
+        env:
+          PW: ${{ secrets.ANDROID_SIGNING_PASSWORD }}
+        run: |
+          (cd android && ./gradlew assembleRelease --no-daemon)
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/zipalign" -p -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/k.p12" --ks-pass env:PW --ks-key-alias notitiekluis --out Notitiekluis.apk "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" verify --print-certs Notitiekluis.apk | grep -E "Signer #1 certificate (DN|SHA-256)"
+          rm -f "$RUNNER_TEMP/k.p12"
+
+      - name: APK bouwen (debug, zonder vaste sleutel)
+        if: steps.key.outputs.mode == 'debug'
+        run: |
+          (cd android && ./gradlew assembleDebug --no-daemon)
+          cp android/app/build/outputs/apk/debug/app-debug.apk Notitiekluis.apk
+
       - uses: actions/upload-artifact@v4
         with:
           name: Notitiekluis-android
