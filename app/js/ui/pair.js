@@ -53,11 +53,14 @@ export function openPairDialog(ctx, opts = {}) {
 
   const fail = (err) => {
     const msg = typeof err === 'string' ? err : err?.message || 'Er ging iets mis.';
+    const details = typeof err === 'object' && err?.details;
     screen(`<div class="big-status error"><div class="bs-icon">${icon('alert')}</div>
-      <h2>Dat lukte niet</h2><p>${esc(msg)}</p></div>
+      <h2>${details ? 'Geen verbinding' : 'Dat lukte niet'}</h2><p>${esc(msg)}</p></div>
+      ${details ? `<details class="card"><summary>Technische gegevens</summary><pre class="code-text" style="white-space:pre-wrap">${esc(details)}</pre></details>` : ''}
       <details class="card"><summary>Tips</summary><ul>
         <li>Houd op beide apparaten de app open tot het klaar is.</li>
-        <li>Zet beide apparaten op hetzelfde wifi-netwerk, of probeer de hotspot van je telefoon.</li>
+        <li>Zet beide apparaten op hetzelfde wifi-netwerk. Werk-, school- en gastnetwerken laten apparaten vaak niet met elkaar praten: maak dan met één telefoon een hotspot en verbind het andere apparaat daarmee.</li>
+        <li>Laat “Ook verbinden via internet (STUN)” aanstaan (Instellingen → Verbinding).</li>
         <li>Een code werkt maar één keer. Begin daarom opnieuw.</li></ul></details>
       <div class="dialog-actions"><button type="button" class="btn" data-close>Sluiten</button>
       <button type="button" class="btn btn-primary" id="pRetry">Opnieuw proberen</button></div>`, { label: `Mislukt: ${msg}` });
@@ -249,6 +252,10 @@ export function openPairDialog(ctx, opts = {}) {
         <div>
           <p>Kies op het apparaat dat de eerste code liet zien: <strong>Antwoordcode scannen</strong>.</p>
           <p class="waiting" role="status"><span class="spinner"></span> Wachten op verbinding…</p>
+          <div id="pSlow" hidden>
+            <p class="hint">Duurt het lang? Kijk wat het andere apparaat meldt: als de verbinding daar niet lukte, staat daar uitleg waarom.</p>
+            <button type="button" class="btn btn-small" id="pRestart">Opnieuw beginnen</button>
+          </div>
         </div>
       </div>
       <details class="card" style="margin-top:1rem"><summary>Kan niet scannen? Gebruik de tekstcode</summary>
@@ -259,6 +266,12 @@ export function openPairDialog(ctx, opts = {}) {
       if (await copyText(res.code)) toast('Code gekopieerd.');
     };
     cleanups.add(() => { if (!connected) res.cancel(); });
+    const slow = setTimeout(() => {
+      const el = dlg.querySelector('#pSlow');
+      if (el) el.hidden = false;
+    }, 45000);
+    cleanups.add(() => clearTimeout(slow));
+    dlg.querySelector('#pRestart').onclick = () => start();
     try {
       const s = await res.session;
       connected = true;

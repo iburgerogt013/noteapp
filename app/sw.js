@@ -1,10 +1,10 @@
 // Service worker: maakt de app offline beschikbaar.
 // Alleen de app-bestanden worden gecachet; je notities staan in IndexedDB, niet hier.
-const VERSION = 'notitiekluis-v1.1.0';
+const VERSION = 'notitiekluis-v1.2.0';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/core/hlc.js', 'js/core/merge.js', 'js/core/crypto.js', 'js/core/repo.js', 'js/core/backends.js', 'js/core/sync.js',
-  'js/net/codec.js', 'js/net/link.js', 'js/net/relay.js', 'js/net/manager.js',
+  'js/net/codec.js', 'js/net/diagnose.js', 'js/net/link.js', 'js/net/relay.js', 'js/net/manager.js',
   'js/ui/dom.js', 'js/ui/icons.js', 'js/ui/markdown.js', 'js/ui/qr.js', 'js/ui/pair.js', 'js/ui/settings.js',
   'vendor/qrcode.mjs', 'vendor/jsQR.js',
   'icons/icon.svg', 'icons/icon-mask.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
