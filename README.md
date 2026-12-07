@@ -71,6 +71,21 @@ npm start          # open http://localhost:8080
   npm run android:build     # vereist Android SDK + Java 21
   ```
 
+### Android-app ondertekenen (eenmalig)
+
+Android installeert een update alleen als die met **dezelfde sleutel** is ondertekend als de geïnstalleerde app. Zo stel je dat in:
+
+1. Ga naar **Settings → Secrets and variables → Actions → New repository secret**.
+2. Naam: `ANDROID_SIGNING_PASSWORD`. Waarde: een lang wachtwoord van minstens 16 tekens, bijvoorbeeld vijf losse woorden. Bewaar het ook in je wachtwoordmanager.
+3. Start de workflow *Android-app (APK)* of push naar `main`. De eerste build doet het volgende:
+   - hij maakt zelf een sleutel;
+   - hij versleutelt die met jouw wachtwoord (AES-256, 600.000 PBKDF2-rondes);
+   - hij zet hem in `signing/notitiekluis.p12.enc`.
+
+   Elke volgende build gebruikt diezelfde sleutel en krijgt een hoger versienummer, dus bijwerken werkt gewoon.
+
+Zonder dat wachtwoord is de versleutelde sleutel onbruikbaar. **Verander het wachtwoord daarna niet**: dan kan de sleutel niet meer worden geopend en moet de app opnieuw worden geïnstalleerd. Zonder geheim bouwt de workflow een debug-APK met een wisselende sleutel.
+
 ## Testen
 
 ```bash
