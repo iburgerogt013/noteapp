@@ -87,12 +87,11 @@ export class SyncManager extends EventTarget {
         const ans = decodeCode(answerText);
         if (ans.kind !== 'answer') throw new Error('Dit is geen antwoordcode. Scan de code die het andere apparaat toont ná het scannen.');
         await link.accept(ans);
+        // Sleutels vooraf berekenen, zodat we klaar staan zodra de verbinding open is.
+        const key = await deriveKey(secret, 'pair');
+        const material = await sasMaterial(secret, link.localFp, ans.fp);
         await link.waitOpen();
-        return this._attach(link, {
-          key: await deriveKey(secret, 'pair'),
-          allowPair: true,
-          sasMaterial: await sasMaterial(secret, link.localFp, ans.fp),
-        });
+        return this._attach(link, { key, allowPair: true, sasMaterial: material });
       },
       cancel: () => link.close(),
     };
@@ -108,13 +107,11 @@ export class SyncManager extends EventTarget {
     const link = new Link({ iceServers: this.iceServers() });
     const fields = await link.answer(offer);
     const code = encodeCode({ kind: 'answer', ...fields });
+    const key = await deriveKey(offer.secret, 'pair');
+    const material = await sasMaterial(offer.secret, link.localFp, offer.fp);
     const session = (async () => {
       await link.waitOpen(5 * 60 * 1000);
-      return this._attach(link, {
-        key: await deriveKey(offer.secret, 'pair'),
-        allowPair: true,
-        sasMaterial: await sasMaterial(offer.secret, link.localFp, offer.fp),
-      });
+      return this._attach(link, { key, allowPair: true, sasMaterial: material });
     })();
     return { code, session, cancel: () => link.close() };
   }

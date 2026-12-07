@@ -152,3 +152,26 @@ test('back-up met wachtwoord terugzetten op een nieuw apparaat', async () => {
   assert.equal(n, 1);
   assert.equal(fresh.notes()[0].body, 'belangrijk');
 });
+
+test('koppelen: groet die binnenkomt vóórdat de andere kant klaar is, gaat niet verloren', async () => {
+  // Nagebootst: de telefoon is sneller en stuurt zijn groet terwijl de website
+  // nog bezig is (sleutel berekenen, scherm klaarzetten). Vroeger ging die groet
+  // verloren: de telefoon toonde de plaatjes, de website bleef op "Verbinden…".
+  const a = await newRepo('Website');
+  const b = await newRepo('Telefoon');
+  const [pa, pb] = pipePair();
+  const key = await deriveKey(randomBytes(16), 'pair');
+  const material = randomBytes(8);
+  const sa = new Session({ repo: a, pipe: pa, key, allowPair: true, sasMaterial: material });
+  const sb = new Session({ repo: b, pipe: pb, key, allowPair: true, sasMaterial: material });
+  sb.addEventListener('sas', () => sb.confirmSas(true));
+  await sb.start();
+  await tick(80); // groet van B is al bij A aangekomen
+  const sasSeen = waitFor(sa, 'sas', 2000);
+  sa.addEventListener('sas', () => sa.confirmSas(true));
+  const done = Promise.all([waitFor(sa, 'synced'), waitFor(sb, 'synced')]);
+  await sa.start();
+  await sasSeen;
+  await done;
+  assert.equal(a.vaultId, b.vaultId);
+});

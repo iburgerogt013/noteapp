@@ -75,6 +75,24 @@ try {
   await onboard(phone, 'Telefoon');
   ok('welkomstscherm doorlopen op beide');
 
+  step('Verbinding: berichten die te vroeg binnenkomen gaan niet verloren');
+  const early = await laptop.evaluate(async () => {
+    const { Link } = await import('./js/net/link.js');
+    const a = new Link();
+    const b = new Link();
+    const ans = await b.answer(await a.offer());
+    await a.accept(ans);
+    await Promise.all([a.waitOpen(), b.waitOpen()]);
+    await b.send(new TextEncoder().encode('hallo')); // a luistert nog niet
+    await new Promise((r) => setTimeout(r, 300));
+    const got = await new Promise((r) => { a.onmessage = (m) => r(new TextDecoder().decode(m)); });
+    a.close();
+    b.close();
+    return got;
+  });
+  assert.equal(early, 'hallo');
+  ok('eerste bericht bewaard tot er geluisterd wordt');
+
   step('Notities maken (op beide apparaten, nog niet gekoppeld)');
   await addNote(laptop, 'Boodschappen', '- [ ] havermelk\n- [x] brood\n\n#thuis');
   await addNote(laptop, 'Ideeën voor de buurtavond', 'Thema: samen koken\nLocatie: wijkcentrum\n\n#werk');
@@ -113,6 +131,11 @@ try {
   const sasL = await laptop.getAttribute('.sas', 'aria-label');
   const sasP = await phone.getAttribute('.sas', 'aria-label');
   await shot(phone, 'telefoon-controleplaatjes');
+  const sasFits = await phone.evaluate(() => {
+    const ul = document.querySelector('.sas');
+    return [...ul.children].every((li) => li.getBoundingClientRect().right <= innerWidth + 1);
+  });
+  assert.ok(sasFits, 'alle 4 controleplaatjes passen op het telefoonscherm');
   assert.equal(sasL, sasP, 'controleplaatjes moeten gelijk zijn');
   ok(`beide schermen tonen dezelfde plaatjes (${sasL.replace('Controleplaatjes: ', '')})`);
 
